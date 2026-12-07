@@ -1,0 +1,184 @@
+{
+  "entities": {
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "A food or beverage item on the ABA Villa menu with Regular and VIP pricing tiers.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the menu item."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "spirits",
+            "beers",
+            "wine",
+            "soft-drinks",
+            "yoghurt-ice-cream",
+            "food"
+          ],
+          "description": "Menu category identifier."
+        },
+        "regularPrice": {
+          "type": "number",
+          "description": "Price in NGN for Regular lounge guests."
+        },
+        "vipPrice": {
+          "type": "number",
+          "description": "Price in NGN for VIP lounge guests."
+        },
+        "isStartingPrice": {
+          "type": "boolean",
+          "description": "True when the price carries a plus suffix (e.g. 10,000+)."
+        },
+        "available": {
+          "type": "boolean",
+          "description": "Whether the item is currently in stock."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the item is highlighted as a resort signature."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Ordering weight within its category."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Published flag enforced by public read/list queries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the item was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "regularPrice",
+        "vipPrice",
+        "isStartingPrice",
+        "available",
+        "featured",
+        "sortOrder",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VenueSettings": {
+      "title": "VenueSettings",
+      "description": "Public resort settings including tagline, service hours, and optional service notice.",
+      "type": "object",
+      "properties": {
+        "resortName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the resort."
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Resort hospitality tagline."
+        },
+        "announcement": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Optional live service notice shown to guests."
+        },
+        "serviceHours": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Daily dining and lounge service hours."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Must be true for public resort settings."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last settings update."
+        }
+      },
+      "required": [
+        "resortName",
+        "tagline",
+        "announcement",
+        "serviceHours",
+        "isPublic",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized ABA Villa staff administrator registry entry.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Staff Google account email address."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Staff display name."
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the admin who authorized this record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the admin record was created."
+        }
+      },
+      "required": [
+        "email",
+        "displayName",
+        "addedBy",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/menuItems/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/MenuItem"
+      },
+      "description": "Live ABA Villa food & drink catalog with Regular and VIP Naira prices."
+    },
+    "/venueSettings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/VenueSettings"
+      },
+      "description": "Public resort metadata and live guest notice banner."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminRecord"
+      },
+      "description": "Restricted RBAC list of authorized staff UIDs."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "ABA Villa Digital Menu",
+  "description": "Interactive Regular & VIP QR resort menu, guest table tab estimator, printable QR generator, and live staff admin suite for ABA Villa.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

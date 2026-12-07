@@ -1,0 +1,160 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPrimaryOwner() {
+      return isVerifiedUser() && request.auth.token.email == 'eribab213@gmail.com';
+    }
+
+    function isAdmin() {
+      return isPrimaryOwner() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidCategory(cat) {
+      return cat in ['spirits', 'beers', 'wine', 'soft-drinks', 'yoghurt-ice-cream', 'food'];
+    }
+
+    function isValidPrice(val) {
+      return (val is int || val is float) && val >= 0 && val <= 50000000;
+    }
+
+    function isValidMenuItemFields(data) {
+      return data.keys().hasAll([
+          'name', 'category', 'regularPrice', 'vipPrice',
+          'isStartingPrice', 'available', 'featured',
+          'sortOrder', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'category', 'regularPrice', 'vipPrice',
+          'isStartingPrice', 'available', 'featured',
+          'sortOrder', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.category is string && isValidCategory(data.category)
+        && isValidPrice(data.regularPrice)
+        && isValidPrice(data.vipPrice)
+        && data.isStartingPrice is bool
+        && data.available is bool
+        && data.featured is bool
+        && (data.sortOrder is int || data.sortOrder is float) && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMenuItemCreate(data) {
+      return isValidMenuItemFields(data)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidMenuItemUpdate(data) {
+      return isValidMenuItemFields(data)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidVenueSettingsFields(data) {
+      return data.keys().hasAll([
+          'resortName', 'tagline', 'announcement', 'serviceHours', 'isPublic', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'resortName', 'tagline', 'announcement', 'serviceHours', 'isPublic', 'updatedAt'
+        ])
+        && data.resortName is string && data.resortName.size() >= 1 && data.resortName.size() <= 80
+        && data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 140
+        && data.announcement is string && data.announcement.size() <= 200
+        && data.serviceHours is string && data.serviceHours.size() >= 1 && data.serviceHours.size() <= 100
+        && data.isPublic is bool && data.isPublic == true
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAdminCreate(data) {
+      return data.keys().hasAll(['email', 'displayName', 'addedBy', 'createdAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'addedBy', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.addedBy is string && data.addedBy == request.auth.uid && data.addedBy.size() <= 128
+        && data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    // --- Collection: menuItems ---
+    match /menuItems/{itemId} {
+      allow get: if isValidId(itemId) && (resource == null || existing().isPublic == true || isAdmin());
+      allow list: if resource.data.isPublic == true || isAdmin();
+      allow create: if isSignedIn() && isValidId(itemId) && isValidMenuItemCreate(incoming()) && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(itemId)
+        && isValidMenuItemUpdate(incoming())
+        && incoming().createdAt == existing().createdAt
+        && isAdmin()
+        && (
+          // Action 1: Quick availability toggle
+          incoming().diff(existing()).affectedKeys().hasOnly(['available', 'updatedAt']) ||
+          // Action 2: Full menu item edit
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'regularPrice', 'vipPrice',
+            'isStartingPrice', 'available', 'featured',
+            'sortOrder', 'isPublic', 'updatedAt'
+          ])
+        );
+      allow delete: if isSignedIn() && isValidId(itemId) && isAdmin();
+    }
+
+    // --- Collection: venueSettings ---
+    match /venueSettings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'general' && (resource == null || existing().isPublic == true || isAdmin());
+      allow list: if false;
+      allow create: if isSignedIn() && isValidId(settingId) && settingId == 'general' && isValidVenueSettingsFields(incoming()) && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(settingId)
+        && settingId == 'general'
+        && isValidVenueSettingsFields(incoming())
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'resortName', 'tagline', 'announcement', 'serviceHours', 'isPublic', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // --- Collection: admins (PII-isolated RBAC registry) ---
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn() && isValidId(adminId) && isValidAdminCreate(incoming()) && isPrimaryOwner();
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(adminId) && isPrimaryOwner();
+    }
+  }
+}
